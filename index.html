@@ -1,0 +1,1734 @@
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>نظام إدارة الحضور والغياب</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Noto+Kufi+Arabic:wght@300;400;500;600;700;800;900&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css">
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          fontFamily: {
+            arabic: ['"Noto Kufi Arabic"', 'system-ui', 'sans-serif'],
+          }
+        }
+      }
+    }
+  </script>
+  <style>
+    :root {
+      --bg-deep: #0B0F1A;
+      --bg-card: #111827;
+      --bg-elevated: #1A2235;
+      --border-subtle: rgba(255,255,255,0.06);
+      --text-primary: #F0F4F8;
+      --text-secondary: #94A3B8;
+      --text-muted: #64748B;
+      --accent-teal: #2DD4BF;
+      --accent-teal-dim: rgba(45, 212, 191, 0.12);
+      --accent-coral: #FB7185;
+      --accent-coral-dim: rgba(251, 113, 133, 0.12);
+      --accent-amber: #FBBF24;
+      --accent-amber-dim: rgba(251, 191, 36, 0.12);
+      --accent-blue: #60A5FA;
+      --accent-blue-dim: rgba(96, 165, 250, 0.12);
+      --accent-emerald: #34D399;
+      --accent-emerald-dim: rgba(52, 211, 153, 0.12);
+      --accent-violet: #A78BFA;
+      --accent-violet-dim: rgba(167, 139, 250, 0.12);
+    }
+
+    * {
+      margin: 0;
+      padding: 0;
+      box-sizing: border-box;
+    }
+
+    html {
+      scroll-behavior: smooth;
+    }
+
+    body {
+      font-family: 'Noto Kufi Arabic', system-ui, sans-serif;
+      background: var(--bg-deep);
+      color: var(--text-primary);
+      min-height: 100vh;
+      overflow-x: hidden;
+      -webkit-font-smoothing: antialiased;
+    }
+
+    /* ---- Ambient Background ---- */
+    .ambient-bg {
+      position: fixed;
+      inset: 0;
+      z-index: 0;
+      overflow: hidden;
+      pointer-events: none;
+    }
+
+    .ambient-bg .orb {
+      position: absolute;
+      border-radius: 50%;
+      filter: blur(120px);
+      opacity: 0.18;
+      animation: orbFloat 20s ease-in-out infinite;
+    }
+
+    .ambient-bg .orb-1 {
+      width: 600px;
+      height: 600px;
+      background: #2DD4BF;
+      top: -10%;
+      right: -5%;
+      animation-delay: 0s;
+    }
+
+    .ambient-bg .orb-2 {
+      width: 500px;
+      height: 500px;
+      background: #818CF8;
+      bottom: -15%;
+      left: -8%;
+      animation-delay: -7s;
+    }
+
+    .ambient-bg .orb-3 {
+      width: 400px;
+      height: 400px;
+      background: #FB7185;
+      top: 40%;
+      left: 30%;
+      animation-delay: -14s;
+      opacity: 0.1;
+    }
+
+    @keyframes orbFloat {
+      0%, 100% { transform: translate(0, 0) scale(1); }
+      33% { transform: translate(30px, -40px) scale(1.05); }
+      66% { transform: translate(-20px, 20px) scale(0.95); }
+    }
+
+    /* ---- Noise Texture ---- */
+    .noise-overlay {
+      position: fixed;
+      inset: 0;
+      z-index: 1;
+      opacity: 0.025;
+      pointer-events: none;
+      background-image: url("data:image/svg+xml,%3Csvg viewBox='0 0 256 256' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='4' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
+      background-repeat: repeat;
+      background-size: 256px;
+    }
+
+    /* ---- Glass Card ---- */
+    .glass-card {
+      background: var(--bg-card);
+      border: 1px solid var(--border-subtle);
+      border-radius: 20px;
+      position: relative;
+      overflow: hidden;
+      transition: all 0.4s cubic-bezier(0.16, 1, 0.3, 1);
+    }
+
+    .glass-card::before {
+      content: '';
+      position: absolute;
+      inset: 0;
+      border-radius: inherit;
+      padding: 1px;
+      background: linear-gradient(135deg, rgba(255,255,255,0.08) 0%, transparent 50%, rgba(255,255,255,0.03) 100%);
+      -webkit-mask: linear-gradient(#fff 0 0) content-box, linear-gradient(#fff 0 0);
+      mask: linear-gradient(#fff 0 0) content-box, linear-gradient(#fff 0 0);
+      -webkit-mask-composite: xor;
+      mask-composite: exclude;
+      pointer-events: none;
+    }
+
+    .glass-card:hover {
+      border-color: rgba(255,255,255,0.1);
+      transform: translateY(-4px);
+      box-shadow: 0 24px 64px -12px rgba(0,0,0,0.4), 0 0 0 1px rgba(255,255,255,0.05);
+    }
+
+    /* ---- Entrance Portal ---- */
+    .portal-card {
+      background: var(--bg-card);
+      border: 1px solid var(--border-subtle);
+      border-radius: 24px;
+      position: relative;
+      overflow: hidden;
+      cursor: pointer;
+      transition: all 0.5s cubic-bezier(0.16, 1, 0.3, 1);
+    }
+
+    .portal-card::before {
+      content: '';
+      position: absolute;
+      inset: 0;
+      border-radius: inherit;
+      padding: 1px;
+      background: linear-gradient(135deg, rgba(255,255,255,0.1) 0%, transparent 50%, rgba(255,255,255,0.04) 100%);
+      -webkit-mask: linear-gradient(#fff 0 0) content-box, linear-gradient(#fff 0 0);
+      mask: linear-gradient(#fff 0 0) content-box, linear-gradient(#fff 0 0);
+      -webkit-mask-composite: xor;
+      mask-composite: exclude;
+      pointer-events: none;
+    }
+
+    .portal-card::after {
+      content: '';
+      position: absolute;
+      inset: 0;
+      border-radius: inherit;
+      opacity: 0;
+      transition: opacity 0.5s ease;
+      pointer-events: none;
+    }
+
+    .portal-card:hover {
+      transform: translateY(-8px) scale(1.01);
+      border-color: rgba(255,255,255,0.12);
+      box-shadow: 0 32px 80px -16px rgba(0,0,0,0.5);
+    }
+
+    .portal-card:hover::after {
+      opacity: 1;
+    }
+
+    .portal-card.teacher:hover::after {
+      background: radial-gradient(circle at 50% 0%, rgba(45, 212, 191, 0.08), transparent 70%);
+    }
+
+    .portal-card.student:hover::after {
+      background: radial-gradient(circle at 50% 0%, rgba(96, 165, 250, 0.08), transparent 70%);
+    }
+
+    /* ---- Glow Rings ---- */
+    .glow-ring {
+      position: absolute;
+      border-radius: 50%;
+      border: 1px solid;
+      opacity: 0;
+      transition: all 0.6s cubic-bezier(0.16, 1, 0.3, 1);
+    }
+
+    .portal-card:hover .glow-ring {
+      opacity: 1;
+      animation: ringPulse 3s ease-in-out infinite;
+    }
+
+    @keyframes ringPulse {
+      0%, 100% { transform: scale(1); opacity: 0.3; }
+      50% { transform: scale(1.15); opacity: 0.1; }
+    }
+
+    /* ---- Button Styles ---- */
+    .btn-primary {
+      position: relative;
+      overflow: hidden;
+      transition: all 0.3s cubic-bezier(0.16, 1, 0.3, 1);
+    }
+
+    .btn-primary::before {
+      content: '';
+      position: absolute;
+      inset: 0;
+      background: linear-gradient(135deg, rgba(255,255,255,0.15) 0%, transparent 50%);
+      opacity: 0;
+      transition: opacity 0.3s ease;
+    }
+
+    .btn-primary:hover::before {
+      opacity: 1;
+    }
+
+    .btn-primary:hover {
+      transform: translateY(-2px);
+      box-shadow: 0 12px 32px -8px rgba(45, 212, 191, 0.3);
+    }
+
+    .btn-primary:active {
+      transform: translateY(0);
+    }
+
+    /* ---- Input Styles ---- */
+    .input-field {
+      background: rgba(255,255,255,0.03);
+      border: 1px solid rgba(255,255,255,0.08);
+      border-radius: 14px;
+      transition: all 0.3s ease;
+      color: var(--text-primary);
+    }
+
+    .input-field:focus {
+      outline: none;
+      border-color: var(--accent-teal);
+      background: rgba(45, 212, 191, 0.04);
+      box-shadow: 0 0 0 3px rgba(45, 212, 191, 0.08);
+    }
+
+    .input-field::placeholder {
+      color: var(--text-muted);
+    }
+
+    /* ---- Animations ---- */
+    @keyframes fadeInUp {
+      from { opacity: 0; transform: translateY(30px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+
+    @keyframes fadeInScale {
+      from { opacity: 0; transform: scale(0.95); }
+      to { opacity: 1; transform: scale(1); }
+    }
+
+    @keyframes slideInRight {
+      from { opacity: 0; transform: translateX(40px); }
+      to { opacity: 1; transform: translateX(0); }
+    }
+
+    @keyframes shimmer {
+      0% { background-position: -200% 0; }
+      100% { background-position: 200% 0; }
+    }
+
+    .animate-fade-in-up {
+      animation: fadeInUp 0.7s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+      opacity: 0;
+    }
+
+    .animate-fade-in-scale {
+      animation: fadeInScale 0.6s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+      opacity: 0;
+    }
+
+    .animate-slide-in-right {
+      animation: slideInRight 0.6s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+      opacity: 0;
+    }
+
+    .delay-100 { animation-delay: 0.1s; }
+    .delay-200 { animation-delay: 0.2s; }
+    .delay-300 { animation-delay: 0.3s; }
+    .delay-400 { animation-delay: 0.4s; }
+    .delay-500 { animation-delay: 0.5s; }
+    .delay-600 { animation-delay: 0.6s; }
+
+    /* ---- Status Badges ---- */
+    .badge-present {
+      background: var(--accent-emerald-dim);
+      color: var(--accent-emerald);
+      border: 1px solid rgba(52, 211, 153, 0.2);
+    }
+
+    .badge-absent {
+      background: var(--accent-coral-dim);
+      color: var(--accent-coral);
+      border: 1px solid rgba(251, 113, 133, 0.2);
+    }
+
+    .badge-excused {
+      background: var(--accent-amber-dim);
+      color: var(--accent-amber);
+      border: 1px solid rgba(251, 191, 36, 0.2);
+    }
+
+    /* ---- Table Styles ---- */
+    .data-table {
+      width: 100%;
+      border-collapse: separate;
+      border-spacing: 0;
+    }
+
+    .data-table th {
+      color: var(--text-muted);
+      font-weight: 500;
+      font-size: 0.75rem;
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+      padding: 16px 20px;
+      text-align: right;
+      border-bottom: 1px solid var(--border-subtle);
+    }
+
+    .data-table td {
+      padding: 16px 20px;
+      border-bottom: 1px solid var(--border-subtle);
+      color: var(--text-secondary);
+      font-size: 0.875rem;
+      transition: all 0.2s ease;
+    }
+
+    .data-table tbody tr {
+      transition: all 0.2s ease;
+    }
+
+    .data-table tbody tr:hover td {
+      color: var(--text-primary);
+      background: rgba(255,255,255,0.02);
+    }
+
+    /* ---- Scrollbar ---- */
+    ::-webkit-scrollbar {
+      width: 6px;
+      height: 6px;
+    }
+
+    ::-webkit-scrollbar-track {
+      background: transparent;
+    }
+
+    ::-webkit-scrollbar-thumb {
+      background: rgba(255,255,255,0.1);
+      border-radius: 3px;
+    }
+
+    ::-webkit-scrollbar-thumb:hover {
+      background: rgba(255,255,255,0.15);
+    }
+
+    /* ---- Toast ---- */
+    .toast {
+      position: fixed;
+      top: 24px;
+      left: 50%;
+      transform: translateX(-50%) translateY(-100px);
+      z-index: 9999;
+      padding: 14px 28px;
+      border-radius: 14px;
+      font-size: 0.875rem;
+      font-weight: 500;
+      backdrop-filter: blur(20px);
+      border: 1px solid rgba(255,255,255,0.08);
+      transition: all 0.5s cubic-bezier(0.16, 1, 0.3, 1);
+      opacity: 0;
+    }
+
+    .toast.show {
+      transform: translateX(-50%) translateY(0);
+      opacity: 1;
+    }
+
+    .toast-success {
+      background: rgba(17, 24, 39, 0.95);
+      color: var(--accent-emerald);
+      box-shadow: 0 16px 48px -8px rgba(52, 211, 153, 0.15);
+    }
+
+    .toast-error {
+      background: rgba(17, 24, 39, 0.95);
+      color: var(--accent-coral);
+      box-shadow: 0 16px 48px -8px rgba(251, 113, 133, 0.15);
+    }
+
+    /* ---- Modal ---- */
+    .modal-overlay {
+      position: fixed;
+      inset: 0;
+      background: rgba(0,0,0,0.6);
+      backdrop-filter: blur(12px);
+      z-index: 100;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity 0.4s ease;
+    }
+
+    .modal-overlay.active {
+      opacity: 1;
+      pointer-events: all;
+    }
+
+    .modal-content {
+      transform: scale(0.92) translateY(20px);
+      transition: transform 0.4s cubic-bezier(0.16, 1, 0.3, 1);
+    }
+
+    .modal-overlay.active .modal-content {
+      transform: scale(1) translateY(0);
+    }
+
+    /* ---- Progress Ring ---- */
+    .progress-ring {
+      transform: rotate(-90deg);
+    }
+
+    .progress-ring-circle {
+      transition: stroke-dashoffset 1s cubic-bezier(0.16, 1, 0.3, 1);
+    }
+
+    /* ---- Attendance Toggle ---- */
+    .attendance-toggle {
+      display: flex;
+      gap: 6px;
+      padding: 4px;
+      background: rgba(255,255,255,0.03);
+      border-radius: 12px;
+      border: 1px solid var(--border-subtle);
+    }
+
+    .attendance-toggle button {
+      padding: 8px 16px;
+      border-radius: 10px;
+      font-size: 0.75rem;
+      font-weight: 600;
+      transition: all 0.3s ease;
+      border: none;
+      cursor: pointer;
+    }
+
+    .attendance-toggle button.present {
+      background: transparent;
+      color: var(--text-muted);
+    }
+
+    .attendance-toggle button.present.active {
+      background: var(--accent-emerald-dim);
+      color: var(--accent-emerald);
+    }
+
+    .attendance-toggle button.absent {
+      background: transparent;
+      color: var(--text-muted);
+    }
+
+    .attendance-toggle button.absent.active {
+      background: var(--accent-coral-dim);
+      color: var(--accent-coral);
+    }
+
+    .attendance-toggle button.excused {
+      background: transparent;
+      color: var(--text-muted);
+    }
+
+    .attendance-toggle button.excused.active {
+      background: var(--accent-amber-dim);
+      color: var(--accent-amber);
+    }
+
+    /* ---- Stat Card Inner Glow ---- */
+    .stat-card-glow {
+      position: absolute;
+      top: 0;
+      left: 50%;
+      transform: translateX(-50%);
+      width: 60%;
+      height: 1px;
+      background: linear-gradient(90deg, transparent, currentColor, transparent);
+      opacity: 0.4;
+    }
+
+    /* ---- Page Transition ---- */
+    .page-section {
+      display: none;
+    }
+
+    .page-section.active {
+      display: block;
+    }
+
+    /* ---- Search Highlight ---- */
+    .search-highlight {
+      background: rgba(45, 212, 191, 0.15);
+      color: var(--accent-teal);
+      border-radius: 4px;
+      padding: 0 2px;
+    }
+
+    /* ---- Student Avatar ---- */
+    .student-avatar {
+      width: 40px;
+      height: 40px;
+      border-radius: 12px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-weight: 700;
+      font-size: 0.875rem;
+      flex-shrink: 0;
+    }
+
+    /* ---- Empty State ---- */
+    .empty-state {
+      text-align: center;
+      padding: 64px 24px;
+    }
+
+    .empty-state-icon {
+      width: 80px;
+      height: 80px;
+      border-radius: 24px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      margin: 0 auto 24px;
+      background: rgba(255,255,255,0.03);
+      border: 1px solid var(--border-subtle);
+    }
+
+    /* ---- Date Picker Custom ---- */
+    input[type="date"] {
+      color-scheme: dark;
+    }
+
+    /* ---- Responsive ---- */
+    @media (max-width: 768px) {
+      .portal-card {
+        padding: 32px 24px !important;
+      }
+    }
+
+    /* ---- Loading Skeleton ---- */
+    .skeleton {
+      background: linear-gradient(90deg, rgba(255,255,255,0.03) 25%, rgba(255,255,255,0.06) 50%, rgba(255,255,255,0.03) 75%);
+      background-size: 200% 100%;
+      animation: shimmer 1.5s infinite;
+      border-radius: 8px;
+    }
+
+    /* ---- Tooltip ---- */
+    [data-tooltip] {
+      position: relative;
+    }
+
+    [data-tooltip]::after {
+      content: attr(data-tooltip);
+      position: absolute;
+      bottom: calc(100% + 8px);
+      left: 50%;
+      transform: translateX(-50%) translateY(4px);
+      background: var(--bg-elevated);
+      color: var(--text-secondary);
+      padding: 6px 12px;
+      border-radius: 8px;
+      font-size: 0.7rem;
+      white-space: nowrap;
+      opacity: 0;
+      pointer-events: none;
+      transition: all 0.2s ease;
+      border: 1px solid var(--border-subtle);
+      z-index: 50;
+    }
+
+    [data-tooltip]:hover::after {
+      opacity: 1;
+      transform: translateX(-50%) translateY(0);
+    }
+
+    /* ---- Divider with text ---- */
+    .divider-text {
+      display: flex;
+      align-items: center;
+      gap: 16px;
+      color: var(--text-muted);
+      font-size: 0.75rem;
+    }
+
+    .divider-text::before,
+    .divider-text::after {
+      content: '';
+      flex: 1;
+      height: 1px;
+      background: var(--border-subtle);
+    }
+
+    /* ---- Floating particles on landing ---- */
+    .particle {
+      position: absolute;
+      border-radius: 50%;
+      background: rgba(255,255,255,0.03);
+      animation: particleFloat linear infinite;
+    }
+
+    @keyframes particleFloat {
+      0% { transform: translateY(100vh) rotate(0deg); opacity: 0; }
+      10% { opacity: 1; }
+      90% { opacity: 1; }
+      100% { transform: translateY(-100px) rotate(720deg); opacity: 0; }
+    }
+  </style>
+</head>
+<body>
+  <!-- Ambient Background -->
+  <div class="ambient-bg">
+    <div class="orb orb-1"></div>
+    <div class="orb orb-2"></div>
+    <div class="orb orb-3"></div>
+  </div>
+  <div class="noise-overlay"></div>
+
+  <!-- Toast Container -->
+  <div id="toast" class="toast"></div>
+
+  <!-- ==================== LANDING PAGE ==================== -->
+  <div id="landingPage" class="page-section active relative z-10 min-h-screen flex flex-col">
+    <!-- Particles -->
+    <div id="particles" class="fixed inset-0 pointer-events-none z-0"></div>
+
+    <!-- Header -->
+    <header class="relative z-10 px-6 py-6 flex items-center justify-between">
+      <div class="flex items-center gap-3">
+        <div class="w-10 h-10 rounded-xl bg-gradient-to-br from-teal-400 to-emerald-500 flex items-center justify-center shadow-lg shadow-teal-500/20">
+          <i class="fas fa-graduation-cap text-white text-sm"></i>
+        </div>
+        <div>
+          <h1 class="text-lg font-bold text-white tracking-tight">نظام الحضور</h1>
+          <p class="text-xs text-slate-500">إدارة الغياب والحضور الذكية</p>
+        </div>
+      </div>
+      <div class="hidden sm:flex items-center gap-2 text-xs text-slate-500">
+        <span class="w-2 h-2 rounded-full bg-emerald-400 animate-pulse"></span>
+        النظام يعمل
+      </div>
+    </header>
+
+    <!-- Main Content -->
+    <main class="relative z-10 flex-1 flex items-center justify-center px-6 py-12">
+      <div class="w-full max-w-4xl">
+        <!-- Hero Text -->
+        <div class="text-center mb-16 animate-fade-in-up">
+          <div class="inline-flex items-center gap-2 px-4 py-1.5 rounded-full bg-white/5 border border-white/10 mb-6">
+            <span class="w-1.5 h-1.5 rounded-full bg-teal-400"></span>
+            <span class="text-xs text-slate-400 font-medium">نظام متكامل لإدارة الحضور</span>
+          </div>
+          <h2 class="text-4xl sm:text-5xl lg:text-6xl font-black text-white mb-6 leading-tight tracking-tight">
+            اختر طريقة<br>
+            <span class="bg-gradient-to-l from-teal-400 via-cyan-400 to-blue-400 bg-clip-text text-transparent">الدخول المناسبة</span>
+          </h2>
+          <p class="text-slate-400 text-base sm:text-lg max-w-lg mx-auto leading-relaxed">
+            نظام ذكي لإدارة حضور وغياب الطلاب والمعلمين مع تقارير تفصيلية وإحصائيات فورية
+          </p>
+        </div>
+
+        <!-- Portal Cards -->
+        <div class="grid md:grid-cols-2 gap-6 max-w-2xl mx-auto">
+          <!-- Teacher Portal -->
+          <div class="portal-card teacher p-10 text-center group animate-fade-in-up delay-200" onclick="showTeacherLogin()">
+            <div class="glow-ring w-32 h-32 border-teal-400/20 top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2"></div>
+            <div class="glow-ring w-40 h-40 border-teal-400/10 top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2" style="animation-delay: 0.5s;"></div>
+            
+            <div class="relative z-10">
+              <div class="w-20 h-20 mx-auto mb-6 rounded-2xl bg-gradient-to-br from-teal-400/20 to-emerald-500/10 border border-teal-400/20 flex items-center justify-center group-hover:scale-110 transition-transform duration-500">
+                <i class="fas fa-chalkboard-user text-3xl text-teal-400"></i>
+              </div>
+              <h3 class="text-xl font-bold text-white mb-2">دخول المعلم</h3>
+              <p class="text-slate-400 text-sm mb-6 leading-relaxed">إدارة الطلاب وتسجيل الحضور والغياب وعرض التقارير</p>
+              <div class="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl bg-teal-400/10 text-teal-400 text-sm font-semibold group-hover:bg-teal-400 group-hover:text-white transition-all duration-300">
+                <span>الدخول كمعلم</span>
+                <i class="fas fa-arrow-left text-xs transition-transform group-hover:-translate-x-1"></i>
+              </div>
+            </div>
+          </div>
+
+          <!-- Student Portal -->
+          <div class="portal-card student p-10 text-center group animate-fade-in-up delay-300" onclick="showStudentLogin()">
+            <div class="glow-ring w-32 h-32 border-blue-400/20 top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2"></div>
+            <div class="glow-ring w-40 h-40 border-blue-400/10 top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2" style="animation-delay: 0.5s;"></div>
+            
+            <div class="relative z-10">
+              <div class="w-20 h-20 mx-auto mb-6 rounded-2xl bg-gradient-to-br from-blue-400/20 to-indigo-500/10 border border-blue-400/20 flex items-center justify-center group-hover:scale-110 transition-transform duration-500">
+                <i class="fas fa-user-graduate text-3xl text-blue-400"></i>
+              </div>
+              <h3 class="text-xl font-bold text-white mb-2">دخول الطالب</h3>
+              <p class="text-slate-400 text-sm mb-6 leading-relaxed">البحث عن سجل الحضور والغياب الخاص بك</p>
+              <div class="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl bg-blue-400/10 text-blue-400 text-sm font-semibold group-hover:bg-blue-400 group-hover:text-white transition-all duration-300">
+                <span>الدخول كطالب</span>
+                <i class="fas fa-arrow-left text-xs transition-transform group-hover:-translate-x-1"></i>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Features -->
+        <div class="grid grid-cols-3 gap-4 max-w-xl mx-auto mt-16 animate-fade-in-up delay-500">
+          <div class="text-center">
+            <div class="w-10 h-10 mx-auto mb-2 rounded-xl bg-white/5 border border-white/10 flex items-center justify-center">
+              <i class="fas fa-chart-pie text-emerald-400 text-sm"></i>
+            </div>
+            <p class="text-xs text-slate-500">إحصائيات فورية</p>
+          </div>
+          <div class="text-center">
+            <div class="w-10 h-10 mx-auto mb-2 rounded-xl bg-white/5 border border-white/10 flex items-center justify-center">
+              <i class="fas fa-shield-halved text-blue-400 text-sm"></i>
+            </div>
+            <p class="text-xs text-slate-500">حماية البيانات</p>
+          </div>
+          <div class="text-center">
+            <div class="w-10 h-10 mx-auto mb-2 rounded-xl bg-white/5 border border-white/10 flex items-center justify-center">
+              <i class="fas fa-bolt text-amber-400 text-sm"></i>
+            </div>
+            <p class="text-xs text-slate-500">سريع وسهل</p>
+          </div>
+        </div>
+      </div>
+    </main>
+
+    <!-- Footer -->
+    <footer class="relative z-10 text-center py-6">
+      <p class="text-xs text-slate-600">نظام إدارة الحضور والغياب 2025</p>
+    </footer>
+  </div>
+
+  <!-- ==================== TEACHER LOGIN ==================== -->
+  <div id="teacherLoginPage" class="page-section relative z-10 min-h-screen flex items-center justify-center px-6">
+    <div class="w-full max-w-md">
+      <div class="glass-card p-8 sm:p-10 animate-fade-in-scale">
+        <!-- Back Button -->
+        <button onclick="showLanding()" class="flex items-center gap-2 text-slate-500 hover:text-white transition-colors text-sm mb-8 group">
+          <i class="fas fa-arrow-right transition-transform group-hover:translate-x-1"></i>
+          <span>العودة للرئيسية</span>
+        </button>
+
+        <div class="text-center mb-8">
+          <div class="w-16 h-16 mx-auto mb-5 rounded-2xl bg-gradient-to-br from-teal-400/20 to-emerald-500/10 border border-teal-400/20 flex items-center justify-center">
+            <i class="fas fa-chalkboard-user text-2xl text-teal-400"></i>
+          </div>
+          <h2 class="text-2xl font-bold text-white mb-2">تسجيل دخول المعلم</h2>
+          <p class="text-slate-400 text-sm">أدخل كلمة السر للوصول إلى لوحة التحكم</p>
+        </div>
+
+        <div class="space-y-5">
+          <div>
+            <label class="block text-xs font-medium text-slate-400 mb-2.5">كلمة السر</label>
+            <div class="relative">
+              <input type="password" id="teacherPassword" class="input-field w-full px-4 py-3.5 pr-11 text-sm" placeholder="أدخل كلمة السر هنا" onkeypress="if(event.key==='Enter') teacherLogin()">
+              <i class="fas fa-lock absolute right-4 top-1/2 -translate-y-1/2 text-slate-500"></i>
+            </div>
+            <p class="text-xs text-slate-500 mt-2 mr-1">كلمة السر الافتراضية: <span class="text-teal-400 font-mono font-semibold">1234</span></p>
+          </div>
+
+          <button onclick="teacherLogin()" class="btn-primary w-full py-3.5 rounded-xl bg-gradient-to-l from-teal-500 to-emerald-500 text-white font-bold text-sm">
+            تسجيل الدخول
+          </button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ==================== STUDENT LOGIN ==================== -->
+  <div id="studentLoginPage" class="page-section relative z-10 min-h-screen flex items-center justify-center px-6">
+    <div class="w-full max-w-md">
+      <div class="glass-card p-8 sm:p-10 animate-fade-in-scale">
+        <!-- Back Button -->
+        <button onclick="showLanding()" class="flex items-center gap-2 text-slate-500 hover:text-white transition-colors text-sm mb-8 group">
+          <i class="fas fa-arrow-right transition-transform group-hover:translate-x-1"></i>
+          <span>العودة للرئيسية</span>
+        </button>
+
+        <div class="text-center mb-8">
+          <div class="w-16 h-16 mx-auto mb-5 rounded-2xl bg-gradient-to-br from-blue-400/20 to-indigo-500/10 border border-blue-400/20 flex items-center justify-center">
+            <i class="fas fa-user-graduate text-2xl text-blue-400"></i>
+          </div>
+          <h2 class="text-2xl font-bold text-white mb-2">البحث عن الطالب</h2>
+          <p class="text-slate-400 text-sm">أدخل اسمك للبحث عن سجل الحضور والغياب</p>
+        </div>
+
+        <div class="space-y-5">
+          <div>
+            <label class="block text-xs font-medium text-slate-400 mb-2.5">اسم الطالب</label>
+            <div class="relative">
+              <input type="text" id="studentSearchInput" class="input-field w-full px-4 py-3.5 pr-11 text-sm" placeholder="أدخل اسمك هنا" onkeypress="if(event.key==='Enter') studentLogin()">
+              <i class="fas fa-search absolute right-4 top-1/2 -translate-y-1/2 text-slate-500"></i>
+            </div>
+          </div>
+
+          <button onclick="studentLogin()" class="btn-primary w-full py-3.5 rounded-xl bg-gradient-to-l from-blue-500 to-indigo-500 text-white font-bold text-sm">
+            البحث
+          </button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ==================== TEACHER DASHBOARD ==================== -->
+  <div id="teacherDashboard" class="page-section relative z-10 min-h-screen">
+    <!-- Top Bar -->
+    <div class="sticky top-0 z-50 bg-[#0B0F1A]/80 backdrop-blur-xl border-b border-white/5">
+      <div class="max-w-7xl mx-auto px-4 sm:px-6 py-3 flex items-center justify-between">
+        <div class="flex items-center gap-3">
+          <div class="w-9 h-9 rounded-xl bg-gradient-to-br from-teal-400 to-emerald-500 flex items-center justify-center shadow-lg shadow-teal-500/20">
+            <i class="fas fa-graduation-cap text-white text-xs"></i>
+          </div>
+          <div>
+            <h1 class="text-sm font-bold text-white">لوحة تحكم المعلم</h1>
+            <p class="text-[10px] text-slate-500">نظام إدارة الحضور</p>
+          </div>
+        </div>
+        <div class="flex items-center gap-2">
+          <button onclick="showLanding()" class="flex items-center gap-2 px-4 py-2 rounded-xl bg-white/5 hover:bg-white/10 text-slate-400 hover:text-white transition-all text-xs font-medium border border-white/5">
+            <i class="fas fa-arrow-right"></i>
+            <span class="hidden sm:inline">خروج</span>
+          </button>
+        </div>
+      </div>
+    </div>
+
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 py-8">
+      <!-- Stats Cards -->
+      <div class="grid grid-cols-2 lg:grid-cols-4 gap-4 mb-8 animate-fade-in-up">
+        <div class="glass-card p-5 relative overflow-hidden">
+          <div class="stat-card-glow text-emerald-400"></div>
+          <div class="flex items-center justify-between mb-3">
+            <div class="w-10 h-10 rounded-xl bg-emerald-400/10 border border-emerald-400/20 flex items-center justify-center">
+              <i class="fas fa-user-check text-emerald-400 text-sm"></i>
+            </div>
+            <span id="presentCount" class="text-2xl font-black text-white">0</span>
+          </div>
+          <p class="text-xs text-slate-400">الحاضرون</p>
+        </div>
+
+        <div class="glass-card p-5 relative overflow-hidden">
+          <div class="stat-card-glow text-coral-400"></div>
+          <div class="flex items-center justify-between mb-3">
+            <div class="w-10 h-10 rounded-xl bg-coral-400/10 border border-coral-400/20 flex items-center justify-center">
+              <i class="fas fa-user-xmark text-coral-400 text-sm"></i>
+            </div>
+            <span id="absentCount" class="text-2xl font-black text-white">0</span>
+          </div>
+          <p class="text-xs text-slate-400">الغائبون</p>
+        </div>
+
+        <div class="glass-card p-5 relative overflow-hidden">
+          <div class="stat-card-glow text-amber-400"></div>
+          <div class="flex items-center justify-between mb-3">
+            <div class="w-10 h-10 rounded-xl bg-amber-400/10 border border-amber-400/20 flex items-center justify-center">
+              <i class="fas fa-user-clock text-amber-400 text-sm"></i>
+            </div>
+            <span id="excusedCount" class="text-2xl font-black text-white">0</span>
+          </div>
+          <p class="text-xs text-slate-400">المعتذرون</p>
+        </div>
+
+        <div class="glass-card p-5 relative overflow-hidden">
+          <div class="stat-card-glow text-blue-400"></div>
+          <div class="flex items-center justify-between mb-3">
+            <div class="w-10 h-10 rounded-xl bg-blue-400/10 border border-blue-400/20 flex items-center justify-center">
+              <i class="fas fa-users text-blue-400 text-sm"></i>
+            </div>
+            <span id="totalStudents" class="text-2xl font-black text-white">0</span>
+          </div>
+          <p class="text-xs text-slate-400">إجمالي الطلاب</p>
+        </div>
+      </div>
+
+      <!-- Main Content Grid -->
+      <div class="grid lg:grid-cols-3 gap-6">
+        <!-- Left: Add Student + Student List -->
+        <div class="lg:col-span-2 space-y-6">
+          <!-- Add Student -->
+          <div class="glass-card p-6 animate-fade-in-up delay-100">
+            <div class="flex items-center gap-3 mb-5">
+              <div class="w-9 h-9 rounded-xl bg-violet-400/10 border border-violet-400/20 flex items-center justify-center">
+                <i class="fas fa-user-plus text-violet-400 text-sm"></i>
+              </div>
+              <div>
+                <h3 class="text-base font-bold text-white">إضافة طالب جديد</h3>
+                <p class="text-xs text-slate-500">أضف طالباً جديداً إلى قاعدة البيانات</p>
+              </div>
+            </div>
+            <div class="grid sm:grid-cols-2 gap-3">
+              <input type="text" id="newStudentName" class="input-field px-4 py-3 text-sm" placeholder="اسم الطالب">
+              <input type="text" id="newStudentId" class="input-field px-4 py-3 text-sm" placeholder="رقم الطالب">
+            </div>
+            <button onclick="addStudent()" class="btn-primary mt-3 w-full sm:w-auto px-6 py-3 rounded-xl bg-gradient-to-l from-violet-500 to-purple-500 text-white font-bold text-sm">
+              <i class="fas fa-plus ml-2"></i>
+              إضافة طالب
+            </button>
+          </div>
+
+          <!-- Student List -->
+          <div class="glass-card overflow-hidden animate-fade-in-up delay-200">
+            <div class="p-5 border-b border-white/5 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+              <div class="flex items-center gap-3">
+                <div class="w-9 h-9 rounded-xl bg-blue-400/10 border border-blue-400/20 flex items-center justify-center">
+                  <i class="fas fa-list text-blue-400 text-sm"></i>
+                </div>
+                <div>
+                  <h3 class="text-base font-bold text-white">قائمة الطلاب</h3>
+                  <p class="text-xs text-slate-500">إدارة حضور وغياب الطلاب</p>
+                </div>
+              </div>
+              <div class="relative">
+                <input type="text" id="teacherSearchInput" class="input-field px-4 py-2.5 pr-10 text-sm w-full sm:w-64" placeholder="البحث عن طالب..." oninput="filterStudents()">
+                <i class="fas fa-search absolute right-3.5 top-1/2 -translate-y-1/2 text-slate-500 text-xs"></i>
+              </div>
+            </div>
+            <div class="overflow-x-auto">
+              <table class="data-table">
+                <thead>
+                  <tr>
+                    <th>الطالب</th>
+                    <th>الحالة</th>
+                    <th>نسبة الحضور</th>
+                    <th>الإجراءات</th>
+                  </tr>
+                </thead>
+                <tbody id="studentsTableBody"></tbody>
+              </table>
+            </div>
+            <div id="emptyStudentsState" class="empty-state hidden">
+              <div class="empty-state-icon">
+                <i class="fas fa-inbox text-slate-500 text-2xl"></i>
+              </div>
+              <p class="text-slate-400 text-sm">لا يوجد طلاب مسجلين</p>
+            </div>
+          </div>
+        </div>
+
+        <!-- Right: Attendance Actions -->
+        <div class="space-y-6">
+          <!-- Mark Attendance -->
+          <div class="glass-card p-6 animate-fade-in-up delay-300">
+            <div class="flex items-center gap-3 mb-5">
+              <div class="w-9 h-9 rounded-xl bg-teal-400/10 border border-teal-400/20 flex items-center justify-center">
+                <i class="fas fa-clipboard-check text-teal-400 text-sm"></i>
+              </div>
+              <div>
+                <h3 class="text-base font-bold text-white">تسجيل الحضور</h3>
+                <p class="text-xs text-slate-500">سجل حضور اليوم</p>
+              </div>
+            </div>
+            <div class="space-y-3">
+              <div>
+                <label class="block text-xs text-slate-400 mb-2">اختر الطالب</label>
+                <select id="attendanceStudent" class="input-field w-full px-4 py-3 text-sm">
+                  <option value="">-- اختر طالب --</option>
+                </select>
+              </div>
+              <div>
+                <label class="block text-xs text-slate-400 mb-2">التاريخ</label>
+                <input type="date" id="attendanceDate" class="input-field w-full px-4 py-3 text-sm">
+              </div>
+              <div>
+                <label class="block text-xs text-slate-400 mb-2">الحالة</label>
+                <div class="attendance-toggle">
+                  <button type="button" class="present active" onclick="setAttendanceStatus('present', this)">
+                    <i class="fas fa-check ml-1"></i>حاضر
+                  </button>
+                  <button type="button" class="absent" onclick="setAttendanceStatus('absent', this)">
+                    <i class="fas fa-xmark ml-1"></i>غائب
+                  </button>
+                  <button type="button" class="excused" onclick="setAttendanceStatus('excused', this)">
+                    <i class="fas fa-clock ml-1"></i>معتذر
+                  </button>
+                </div>
+              </div>
+              <button onclick="markAttendance()" class="btn-primary w-full py-3 rounded-xl bg-gradient-to-l from-teal-500 to-emerald-500 text-white font-bold text-sm mt-2">
+                <i class="fas fa-save ml-2"></i>
+                حفظ السجل
+              </button>
+            </div>
+          </div>
+
+          <!-- Quick Actions -->
+          <div class="glass-card p-6 animate-fade-in-up delay-400">
+            <div class="flex items-center gap-3 mb-5">
+              <div class="w-9 h-9 rounded-xl bg-amber-400/10 border border-amber-400/20 flex items-center justify-center">
+                <i class="fas fa-bolt text-amber-400 text-sm"></i>
+              </div>
+              <div>
+                <h3 class="text-base font-bold text-white">إجراءات سريعة</h3>
+                <p class="text-xs text-slate-500">أدوات مساعدة</p>
+              </div>
+            </div>
+            <div class="space-y-2.5">
+              <button onclick="markAllPresent()" class="w-full flex items-center gap-3 px-4 py-3 rounded-xl bg-emerald-400/5 hover:bg-emerald-400/10 border border-emerald-400/10 hover:border-emerald-400/20 text-emerald-400 text-sm font-medium transition-all">
+                <i class="fas fa-check-double w-5 text-center"></i>
+                تسجيل الكل حاضر
+              </button>
+              <button onclick="exportData()" class="w-full flex items-center gap-3 px-4 py-3 rounded-xl bg-blue-400/5 hover:bg-blue-400/10 border border-blue-400/10 hover:border-blue-400/20 text-blue-400 text-sm font-medium transition-all">
+                <i class="fas fa-file-export w-5 text-center"></i>
+                تصدير البيانات
+              </button>
+              <button onclick="resetAllData()" class="w-full flex items-center gap-3 px-4 py-3 rounded-xl bg-coral-400/5 hover:bg-coral-400/10 border border-coral-400/10 hover:border-coral-400/20 text-coral-400 text-sm font-medium transition-all">
+                <i class="fas fa-trash-can w-5 text-center"></i>
+                إعادة تعيين الكل
+              </button>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ==================== STUDENT DASHBOARD ==================== -->
+  <div id="studentDashboard" class="page-section relative z-10 min-h-screen">
+    <!-- Top Bar -->
+    <div class="sticky top-0 z-50 bg-[#0B0F1A]/80 backdrop-blur-xl border-b border-white/5">
+      <div class="max-w-4xl mx-auto px-4 sm:px-6 py-3 flex items-center justify-between">
+        <div class="flex items-center gap-3">
+          <div class="w-9 h-9 rounded-xl bg-gradient-to-br from-blue-400 to-indigo-500 flex items-center justify-center shadow-lg shadow-blue-500/20">
+            <i class="fas fa-user-graduate text-white text-xs"></i>
+          </div>
+          <div>
+            <h1 class="text-sm font-bold text-white">بوابة الطالب</h1>
+            <p class="text-[10px] text-slate-500">سجل الحضور والغياب</p>
+          </div>
+        </div>
+        <div class="flex items-center gap-2">
+          <button onclick="showLanding()" class="flex items-center gap-2 px-4 py-2 rounded-xl bg-white/5 hover:bg-white/10 text-slate-400 hover:text-white transition-all text-xs font-medium border border-white/5">
+            <i class="fas fa-arrow-right"></i>
+            <span class="hidden sm:inline">خروج</span>
+          </button>
+        </div>
+      </div>
+    </div>
+
+    <div class="max-w-4xl mx-auto px-4 sm:px-6 py-8">
+      <!-- Student Profile Header -->
+      <div class="glass-card p-6 sm:p-8 mb-6 animate-fade-in-up">
+        <div class="flex flex-col sm:flex-row items-center gap-6">
+          <div id="studentAvatar" class="w-20 h-20 rounded-2xl bg-gradient-to-br from-blue-400 to-indigo-500 flex items-center justify-center text-white text-2xl font-black shadow-lg shadow-blue-500/20">
+            <!-- Initials -->
+          </div>
+          <div class="text-center sm:text-right flex-1">
+            <h2 id="studentNameDisplay" class="text-2xl font-black text-white mb-1"></h2>
+            <p class="text-sm text-slate-400 mb-3">رقم الطالب: <span id="studentIdDisplay" class="text-slate-300 font-mono"></span></p>
+            <div class="flex flex-wrap justify-center sm:justify-start gap-2">
+              <span id="studentStatusBadge" class="px-3 py-1 rounded-lg text-xs font-semibold"></span>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Stats -->
+      <div class="grid grid-cols-3 gap-4 mb-6 animate-fade-in-up delay-100">
+        <div class="glass-card p-5 text-center">
+          <div class="w-10 h-10 mx-auto mb-3 rounded-xl bg-emerald-400/10 border border-emerald-400/20 flex items-center justify-center">
+            <i class="fas fa-user-check text-emerald-400 text-sm"></i>
+          </div>
+          <p id="studentPresentCount" class="text-2xl font-black text-white mb-1">0</p>
+          <p class="text-xs text-slate-400">أيام الحضور</p>
+        </div>
+        <div class="glass-card p-5 text-center">
+          <div class="w-10 h-10 mx-auto mb-3 rounded-xl bg-coral-400/10 border border-coral-400/20 flex items-center justify-center">
+            <i class="fas fa-user-xmark text-coral-400 text-sm"></i>
+          </div>
+          <p id="studentAbsentCount" class="text-2xl font-black text-white mb-1">0</p>
+          <p class="text-xs text-slate-400">أيام الغياب</p>
+        </div>
+        <div class="glass-card p-5 text-center">
+          <div class="w-10 h-10 mx-auto mb-3 rounded-xl bg-blue-400/10 border border-blue-400/20 flex items-center justify-center">
+            <i class="fas fa-percentage text-blue-400 text-sm"></i>
+          </div>
+          <p id="studentAttendanceRate" class="text-2xl font-black text-white mb-1">0%</p>
+          <p class="text-xs text-slate-400">نسبة الحضور</p>
+        </div>
+      </div>
+
+      <!-- Attendance History -->
+      <div class="glass-card overflow-hidden animate-fade-in-up delay-200">
+        <div class="p-5 border-b border-white/5 flex items-center justify-between">
+          <div class="flex items-center gap-3">
+            <div class="w-9 h-9 rounded-xl bg-violet-400/10 border border-violet-400/20 flex items-center justify-center">
+              <i class="fas fa-history text-violet-400 text-sm"></i>
+            </div>
+            <div>
+              <h3 class="text-base font-bold text-white">سجل الحضور</h3>
+              <p class="text-xs text-slate-500">تفاصيل الحضور والغياب</p>
+            </div>
+          </div>
+        </div>
+        <div class="overflow-x-auto">
+          <table class="data-table">
+            <thead>
+              <tr>
+                <th>التاريخ</th>
+                <th>اليوم</th>
+                <th>الحالة</th>
+              </tr>
+            </thead>
+            <tbody id="studentHistoryTable"></tbody>
+          </table>
+        </div>
+        <div id="emptyHistoryState" class="empty-state hidden">
+          <div class="empty-state-icon">
+            <i class="fas fa-calendar-xmark text-slate-500 text-2xl"></i>
+          </div>
+          <p class="text-slate-400 text-sm">لا يوجد سجلات حضور مسجلة</p>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ==================== MODALS ==================== -->
+  <!-- Student Details Modal -->
+  <div id="studentModal" class="modal-overlay">
+    <div class="modal-content w-full max-w-lg mx-4">
+      <div class="glass-card p-6 sm:p-8">
+        <div class="flex items-center justify-between mb-6">
+          <h3 class="text-lg font-bold text-white">تفاصيل الطالب</h3>
+          <button onclick="closeModal()" class="w-8 h-8 rounded-lg bg-white/5 hover:bg-white/10 flex items-center justify-center text-slate-400 hover:text-white transition-all">
+            <i class="fas fa-xmark"></i>
+          </button>
+        </div>
+        <div id="modalContent"></div>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    // ==================== DATA STORE ====================
+    let students = [
+      { id: '1001', name: 'أحمد محمد علي', attendance: [
+        { date: '2025-01-05', status: 'present' },
+        { date: '2025-01-06', status: 'present' },
+        { date: '2025-01-07', status: 'absent' },
+        { date: '2025-01-08', status: 'present' },
+        { date: '2025-01-09', status: 'excused' }
+      ]},
+      { id: '1002', name: 'محمد أحمد حسن', attendance: [
+        { date: '2025-01-05', status: 'present' },
+        { date: '2025-01-06', status: 'present' },
+        { date: '2025-01-07', status: 'present' },
+        { date: '2025-01-08', status: 'present' },
+        { date: '2025-01-09', status: 'present' }
+      ]},
+      { id: '1003', name: 'فاطمة أحمد محمود', attendance: [
+        { date: '2025-01-05', status: 'present' },
+        { date: '2025-01-06', status: 'absent' },
+        { date: '2025-01-07', status: 'absent' },
+        { date: '2025-01-08', status: 'present' },
+        { date: '2025-01-09', status: 'present' }
+      ]},
+      { id: '1004', name: 'عمر خالد إبراهيم', attendance: [
+        { date: '2025-01-05', status: 'present' },
+        { date: '2025-01-06', status: 'present' },
+        { date: '2025-01-07', status: 'present' },
+        { date: '2025-01-08', status: 'absent' },
+        { date: '2025-01-09', status: 'present' }
+      ]},
+      { id: '1005', name: 'سارة محمود عبدالله', attendance: [
+        { date: '2025-01-05', status: 'absent' },
+        { date: '2025-01-06', status: 'excused' },
+        { date: '2025-01-07', status: 'present' },
+        { date: '2025-01-08', status: 'present' },
+        { date: '2025-01-09', status: 'present' }
+      ]},
+      { id: '1006', name: 'خالد عمر سعيد', attendance: [
+        { date: '2025-01-05', status: 'present' },
+        { date: '2025-01-06', status: 'present' },
+        { date: '2025-01-07', status: 'present' },
+        { date: '2025-01-08', status: 'present' },
+        { date: '2025-01-09', status: 'absent' }
+      ]},
+      { id: '1007', name: 'نورا حسن علي', attendance: [
+        { date: '2025-01-05', status: 'present' },
+        { date: '2025-01-06', status: 'present' },
+        { date: '2025-01-07', status: 'excused' },
+        { date: '2025-01-08', status: 'present' },
+        { date: '2025-01-09', status: 'present' }
+      ]},
+      { id: '1008', name: 'يوسف محمود كمال', attendance: [
+        { date: '2025-01-05', status: 'absent' },
+        { date: '2025-01-06', status: 'absent' },
+        { date: '2025-01-07', status: 'present' },
+        { date: '2025-01-08', status: 'present' },
+        { date: '2025-01-09', status: 'present' }
+      ]}
+    ];
+
+    let currentAttendanceStatus = 'present';
+    let currentStudent = null;
+
+    // ==================== UTILITIES ====================
+    function showToast(message, type = 'success') {
+      const toast = document.getElementById('toast');
+      toast.textContent = message;
+      toast.className = `toast toast-${type} show`;
+      setTimeout(() => toast.classList.remove('show'), 3000);
+    }
+
+    function getInitials(name) {
+      return name.split(' ').map(n => n[0]).join('').substring(0, 2);
+    }
+
+    function getAvatarColor(name) {
+      const colors = [
+        ['from-teal-400', 'to-emerald-500'],
+        ['from-blue-400', 'to-indigo-500'],
+        ['from-violet-400', 'to-purple-500'],
+        ['from-amber-400', 'to-orange-500'],
+        ['from-rose-400', 'to-pink-500'],
+        ['from-cyan-400', 'to-blue-500'],
+      ];
+      let hash = 0;
+      for (let i = 0; i < name.length; i++) hash = name.charCodeAt(i) + ((hash << 5) - hash);
+      return colors[Math.abs(hash) % colors.length];
+    }
+
+    function formatDate(dateStr) {
+      const d = new Date(dateStr);
+      const options = { year: 'numeric', month: 'long', day: 'numeric' };
+      return d.toLocaleDateString('ar-SA', options);
+    }
+
+    function getDayName(dateStr) {
+      const days = ['الأحد', 'الإثنين', 'الثلاثاء', 'الأربعاء', 'الخميس', 'الجمعة', 'السبت'];
+      return days[new Date(dateStr).getDay()];
+    }
+
+    function getStatusLabel(status) {
+      const labels = { present: 'حاضر', absent: 'غائب', excused: 'معتذر' };
+      return labels[status] || status;
+    }
+
+    function getStatusBadgeClass(status) {
+      return `badge-${status}`;
+    }
+
+    function getStatusIcon(status) {
+      const icons = { present: 'fa-check', absent: 'fa-xmark', excused: 'fa-clock' };
+      return icons[status] || 'fa-minus';
+    }
+
+    // ==================== NAVIGATION ====================
+    function hideAllPages() {
+      document.querySelectorAll('.page-section').forEach(p => p.classList.remove('active'));
+    }
+
+    function showLanding() {
+      hideAllPages();
+      document.getElementById('landingPage').classList.add('active');
+      document.getElementById('teacherPassword').value = '';
+      document.getElementById('studentSearchInput').value = '';
+    }
+
+    function showTeacherLogin() {
+      hideAllPages();
+      document.getElementById('teacherLoginPage').classList.add('active');
+      setTimeout(() => document.getElementById('teacherPassword').focus(), 300);
+    }
+
+    function showStudentLogin() {
+      hideAllPages();
+      document.getElementById('studentLoginPage').classList.add('active');
+      setTimeout(() => document.getElementById('studentSearchInput').focus(), 300);
+    }
+
+    function showTeacherDashboard() {
+      hideAllPages();
+      document.getElementById('teacherDashboard').classList.add('active');
+      updateTeacherStats();
+      renderStudentsTable();
+      updateAttendanceSelect();
+      document.getElementById('attendanceDate').value = new Date().toISOString().split('T')[0];
+    }
+
+    function showStudentDashboard() {
+      hideAllPages();
+      document.getElementById('studentDashboard').classList.add('active');
+      renderStudentDashboard();
+    }
+
+    // ==================== TEACHER LOGIN ====================
+    function teacherLogin() {
+      const password = document.getElementById('teacherPassword').value.trim();
+      if (password === '1234') {
+        showToast('تم تسجيل الدخول بنجاح!', 'success');
+        setTimeout(showTeacherDashboard, 400);
+      } else {
+        showToast('كلمة السر غير صحيحة. كلمة السر الصحيحة: 1234', 'error');
+        document.getElementById('teacherPassword').value = '';
+        document.getElementById('teacherPassword').focus();
+      }
+    }
+
+    // ==================== STUDENT LOGIN ====================
+    function studentLogin() {
+      const searchName = document.getElementById('studentSearchInput').value.trim();
+      if (!searchName) {
+        showToast('الرجاء إدخال اسم الطالب', 'error');
+        return;
+      }
+      const found = students.find(s => s.name.includes(searchName));
+      if (found) {
+        currentStudent = found;
+        showToast(`تم العثور على الطالب: ${found.name}`, 'success');
+        setTimeout(showStudentDashboard, 400);
+      } else {
+        showToast('لم يتم العثور على الطالب. جرب اسم آخر.', 'error');
+      }
+    }
+
+    // ==================== TEACHER DASHBOARD ====================
+    function updateTeacherStats() {
+      let present = 0, absent = 0, excused = 0;
+      const today = new Date().toISOString().split('T')[0];
+      students.forEach(s => {
+        const todayRecord = s.attendance.find(a => a.date === today);
+        if (todayRecord) {
+          if (todayRecord.status === 'present') present++;
+          else if (todayRecord.status === 'absent') absent++;
+          else if (todayRecord.status === 'excused') excused++;
+        }
+      });
+      document.getElementById('presentCount').textContent = present;
+      document.getElementById('absentCount').textContent = absent;
+      document.getElementById('excusedCount').textContent = excused;
+      document.getElementById('totalStudents').textContent = students.length;
+    }
+
+    function getAttendanceRate(student) {
+      if (student.attendance.length === 0) return 0;
+      const present = student.attendance.filter(a => a.status === 'present').length;
+      const excused = student.attendance.filter(a => a.status === 'excused').length;
+      return Math.round(((present + excused) / student.attendance.length) * 100);
+    }
+
+    function getLastStatus(student) {
+      if (student.attendance.length === 0) return null;
+      return student.attendance[student.attendance.length - 1].status;
+    }
+
+    function renderStudentsTable() {
+      const tbody = document.getElementById('studentsTableBody');
+      const searchTerm = document.getElementById('teacherSearchInput').value.trim();
+      const emptyState = document.getElementById('emptyStudentsState');
+      tbody.innerHTML = '';
+
+      let filtered = students;
+      if (searchTerm) {
+        filtered = students.filter(s => s.name.includes(searchTerm));
+      }
+
+      if (filtered.length === 0) {
+        emptyState.classList.remove('hidden');
+        return;
+      }
+      emptyState.classList.add('hidden');
+
+      filtered.forEach((student, index) => {
+        const rate = getAttendanceRate(student);
+        const lastStatus = getLastStatus(student);
+        const colors = getAvatarColor(student.name);
+        const tr = document.createElement('tr');
+        tr.style.animationDelay = `${index * 0.04}s`;
+        tr.className = 'animate-fade-in-up';
+        tr.innerHTML = `
+          <td>
+            <div class="flex items-center gap-3">
+              <div class="student-avatar bg-gradient-to-br ${colors[0]} ${colors[1]} text-white text-xs">
+                ${getInitials(student.name)}
+              </div>
+              <div>
+                <p class="text-white font-semibold text-sm">${student.name}</p>
+                <p class="text-slate-500 text-xs font-mono">${student.id}</p>
+              </div>
+            </div>
+          </td>
+          <td>
+            ${lastStatus ? `<span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-xs font-semibold ${getStatusBadgeClass(lastStatus)}">
+              <i class="fas ${getStatusIcon(lastStatus)} text-[10px]"></i>
+              ${getStatusLabel(lastStatus)}
+            </span>` : '<span class="text-slate-600 text-xs">--</span>'}
+          </td>
+          <td>
+            <div class="flex items-center gap-2">
+              <div class="w-16 h-1.5 rounded-full bg-white/5 overflow-hidden">
+                <div class="h-full rounded-full bg-gradient-to-l from-emerald-400 to-teal-400 transition-all duration-700" style="width: ${rate}%"></div>
+              </div>
+              <span class="text-xs font-mono text-slate-400">${rate}%</span>
+            </div>
+          </td>
+          <td>
+            <div class="flex items-center gap-1">
+              <button onclick="viewStudentDetails('${student.id}')" class="w-8 h-8 rounded-lg bg-white/5 hover:bg-blue-400/10 border border-white/5 hover:border-blue-400/20 flex items-center justify-center text-slate-400 hover:text-blue-400 transition-all" data-tooltip="عرض التفاصيل">
+                <i class="fas fa-eye text-xs"></i>
+              </button>
+              <button onclick="deleteStudent('${student.id}')" class="w-8 h-8 rounded-lg bg-white/5 hover:bg-coral-400/10 border border-white/5 hover:border-coral-400/20 flex items-center justify-center text-slate-400 hover:text-coral-400 transition-all" data-tooltip="حذف الطالب">
+                <i class="fas fa-trash text-xs"></i>
+              </button>
+            </div>
+          </td>
+        `;
+        tbody.appendChild(tr);
+      });
+    }
+
+    function filterStudents() {
+      renderStudentsTable();
+    }
+
+    function updateAttendanceSelect() {
+      const select = document.getElementById('attendanceStudent');
+      select.innerHTML = '<option value="">-- اختر طالب --</option>';
+      students.forEach(s => {
+        const option = document.createElement('option');
+        option.value = s.id;
+        option.textContent = `${s.name} (${s.id})`;
+        select.appendChild(option);
+      });
+    }
+
+    function setAttendanceStatus(status, btn) {
+      currentAttendanceStatus = status;
+      document.querySelectorAll('.attendance-toggle button').forEach(b => b.classList.remove('active'));
+      btn.classList.add('active');
+    }
+
+    function markAttendance() {
+      const studentId = document.getElementById('attendanceStudent').value;
+      const date = document.getElementById('attendanceDate').value;
+      if (!studentId) { showToast('الرجاء اختيار طالب', 'error'); return; }
+      if (!date) { showToast('الرجاء اختيار تاريخ', 'error'); return; }
+
+      const student = students.find(s => s.id === studentId);
+      const existingIndex = student.attendance.findIndex(a => a.date === date);
+      if (existingIndex >= 0) {
+        student.attendance[existingIndex].status = currentAttendanceStatus;
+      } else {
+        student.attendance.push({ date, status: currentAttendanceStatus });
+        student.attendance.sort((a, b) => new Date(b.date) - new Date(a.date));
+      }
+      showToast(`تم تسجيل ${getStatusLabel(currentAttendanceStatus)} لـ ${student.name}`, 'success');
+      updateTeacherStats();
+      renderStudentsTable();
+    }
+
+    function addStudent() {
+      const name = document.getElementById('newStudentName').value.trim();
+      const id = document.getElementById('newStudentId').value.trim();
+      if (!name) { showToast('الرجاء إدخال اسم الطالب', 'error'); return; }
+      if (!id) { showToast('الرجاء إدخال رقم الطالب', 'error'); return; }
+      if (students.find(s => s.id === id)) { showToast('رقم الطالب موجود مسبقاً', 'error'); return; }
+
+      students.push({ id, name, attendance: [] });
+      document.getElementById('newStudentName').value = '';
+      document.getElementById('newStudentId').value = '';
+      showToast(`تم إضافة الطالب ${name} بنجاح`, 'success');
+      updateTeacherStats();
+      renderStudentsTable();
+      updateAttendanceSelect();
+    }
+
+    function deleteStudent(id) {
+      if (!confirm('هل أنت متأكد من حذف هذا الطالب؟')) return;
+      students = students.filter(s => s.id !== id);
+      showToast('تم حذف الطالب بنجاح', 'success');
+      updateTeacherStats();
+      renderStudentsTable();
+      updateAttendanceSelect();
+    }
+
+    function markAllPresent() {
+      const today = new Date().toISOString().split('T')[0];
+      let count = 0;
+      students.forEach(s => {
+        const existing = s.attendance.find(a => a.date === today);
+        if (existing) {
+          existing.status = 'present';
+        } else {
+          s.attendance.push({ date: today, status: 'present' });
+          count++;
+        }
+      });
+      showToast(`تم تسجيل حضور ${count} طالب لليوم`, 'success');
+      updateTeacherStats();
+      renderStudentsTable();
+    }
+
+    function exportData() {
+      let csv = 'رقم الطالب,اسم الطالب,التاريخ,الحالة\n';
+      students.forEach(s => {
+        if (s.attendance.length === 0) {
+          csv += `${s.id},${s.name},-,لا يوجد سجلات\n`;
+        } else {
+          s.attendance.forEach(a => {
+            csv += `${s.id},${s.name},${a.date},${getStatusLabel(a.status)}\n`;
+          });
+        }
+      });
+      const blob = new Blob(['\ufeff' + csv], { type: 'text/csv;charset=utf-8;' });
+      const link = document.createElement('a');
+      link.href = URL.createObjectURL(blob);
+      link.download = 'attendance_report.csv';
+      link.click();
+      showToast('تم تصدير البيانات بنجاح', 'success');
+    }
+
+    function resetAllData() {
+      if (!confirm('هل أنت متأكد من إعادة تعيين جميع البيانات؟')) return;
+      students = [];
+      showToast('تم إعادة تعيين البيانات', 'success');
+      updateTeacherStats();
+      renderStudentsTable();
+      updateAttendanceSelect();
+    }
+
+    function viewStudentDetails(studentId) {
+      const student = students.find(s => s.id === studentId);
+      if (!student) return;
+      const rate = getAttendanceRate(student);
+      const presentCount = student.attendance.filter(a => a.status === 'present').length;
+      const absentCount = student.attendance.filter(a => a.status === 'absent').length;
+      const excusedCount = student.attendance.filter(a => a.status === 'excused').length;
+      const colors = getAvatarColor(student.name);
+
+      let historyHtml = '';
+      if (student.attendance.length > 0) {
+        historyHtml = `<div class="space-y-2 mt-4 max-h-64 overflow-y-auto">`;
+        [...student.attendance].sort((a, b) => new Date(b.date) - new Date(a.date)).forEach(a => {
+          historyHtml += `
+            <div class="flex items-center justify-between p-3 rounded-xl bg-white/5 border border-white/5">
+              <div class="flex items-center gap-3">
+                <div class="w-8 h-8 rounded-lg bg-white/5 flex items-center justify-center text-slate-400">
+                  <i class="fas fa-calendar text-xs"></i>
+                </div>
+                <div>
+                  <p class="text-sm text-white">${formatDate(a.date)}</p>
+                  <p class="text-xs text-slate-500">${getDayName(a.date)}</p>
+                </div>
+              </div>
+              <span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-xs font-semibold ${getStatusBadgeClass(a.status)}">
+                <i class="fas ${getStatusIcon(a.status)} text-[10px]"></i>
+                ${getStatusLabel(a.status)}
+              </span>
+            </div>
+          `;
+        });
+        historyHtml += `</div>`;
+      } else {
+        historyHtml = `<p class="text-slate-500 text-sm text-center py-6">لا يوجد سجلات</p>`;
+      }
+
+      document.getElementById('modalContent').innerHTML = `
+        <div class="flex items-center gap-4 mb-6">
+          <div class="w-16 h-16 rounded-2xl bg-gradient-to-br ${colors[0]} ${colors[1]} flex items-center justify-center text-white text-xl font-black">
+            ${getInitials(student.name)}
+          </div>
+          <div>
+            <h4 class="text-lg font-bold text-white">${student.name}</h4>
+            <p class="text-sm text-slate-400 font-mono">${student.id}</p>
+          </div>
+        </div>
+        <div class="grid grid-cols-3 gap-3 mb-4">
+          <div class="text-center p-3 rounded-xl bg-emerald-400/5 border border-emerald-400/10">
+            <p class="text-lg font-black text-emerald-400">${presentCount}</p>
+            <p class="text-xs text-slate-400">حاضر</p>
+          </div>
+          <div class="text-center p-3 rounded-xl bg-coral-400/5 border border-coral-400/10">
+            <p class="text-lg font-black text-coral-400">${absentCount}</p>
+            <p class="text-xs text-slate-400">غائب</p>
+          </div>
+          <div class="text-center p-3 rounded-xl bg-blue-400/5 border border-blue-400/10">
+            <p class="text-lg font-black text-blue-400">${rate}%</p>
+            <p class="text-xs text-slate-400">الحضور</p>
+          </div>
+        </div>
+        <h5 class="text-sm font-bold text-white mb-2">سجل الحضور</h5>
+        ${historyHtml}
+      `;
+      document.getElementById('studentModal').classList.add('active');
+    }
+
+    function closeModal() {
+      document.getElementById('studentModal').classList.remove('active');
+    }
+
+    // ==================== STUDENT DASHBOARD ====================
+    function renderStudentDashboard() {
+      if (!currentStudent) return;
+      const colors = getAvatarColor(currentStudent.name);
+      document.getElementById('studentAvatar').className = `w-20 h-20 rounded-2xl bg-gradient-to-br ${colors[0]} ${colors[1]} flex items-center justify-center text-white text-2xl font-black shadow-lg`;
+      document.getElementById('studentAvatar').textContent = getInitials(currentStudent.name);
+      document.getElementById('studentNameDisplay').textContent = currentStudent.name;
+      document.getElementById('studentIdDisplay').textContent = currentStudent.id;
+
+      const rate = getAttendanceRate(currentStudent);
+      const presentCount = currentStudent.attendance.filter(a => a.status === 'present').length;
+      const absentCount = currentStudent.attendance.filter(a => a.status === 'absent').length;
+      const excusedCount = currentStudent.attendance.filter(a => a.status === 'excused').length;
+      const total = currentStudent.attendance.length;
+
+      document.getElementById('studentPresentCount').textContent = presentCount;
+      document.getElementById('studentAbsentCount').textContent = absentCount;
+      document.getElementById('studentAttendanceRate').textContent = rate + '%';
+
+      // Status badge
+      const today = new Date().toISOString().split('T')[0];
+      const todayRecord = currentStudent.attendance.find(a => a.date === today);
+      const badge = document.getElementById('studentStatusBadge');
+      if (todayRecord) {
+        badge.className = `px-3 py-1 rounded-lg text-xs font-semibold ${getStatusBadgeClass(todayRecord.status)}`;
+        badge.innerHTML = `<i class="fas ${getStatusIcon(todayRecord.status)} ml-1"></i> ${getStatusLabel(todayRecord.status)} اليوم`;
+      } else {
+        badge.className = 'px-3 py-1 rounded-lg text-xs font-semibold bg-slate-400/10 text-slate-400 border border-slate-400/20';
+        badge.textContent = 'لم يتم التسجيل اليوم';
+      }
+
+      // History table
+      const tbody = document.getElementById('studentHistoryTable');
+      const emptyState = document.getElementById('emptyHistoryState');
+      tbody.innerHTML = '';
+
+      if (currentStudent.attendance.length === 0) {
+        emptyState.classList.remove('hidden');
+        return;
+      }
+      emptyState.classList.add('hidden');
+
+      [...currentStudent.attendance].sort((a, b) => new Date(b.date) - new Date(a.date)).forEach((a, index) => {
+        const tr = document.createElement('tr');
+        tr.style.animationDelay = `${index * 0.05}s`;
+        tr.className = 'animate-fade-in-up';
+        tr.innerHTML = `
+          <td class="text-white font-medium">${formatDate(a.date)}</td>
+          <td class="text-slate-400">${getDayName(a.date)}</td>
+          <td>
+            <span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-xs font-semibold ${getStatusBadgeClass(a.status)}">
+              <i class="fas ${getStatusIcon(a.status)} text-[10px]"></i>
+              ${getStatusLabel(a.status)}
+            </span>
+          </td>
+        `;
+        tbody.appendChild(tr);
+      });
+    }
+
+    // ==================== PARTICLES ====================
+    function createParticles() {
+      const container = document.getElementById('particles');
+      if (!container) return;
+      for (let i = 0; i < 20; i++) {
+        const p = document.createElement('div');
+        p.className = 'particle';
+        const size = Math.random() * 4 + 2;
+        p.style.width = size + 'px';
+        p.style.height = size + 'px';
+        p.style.left = Math.random() * 100 + '%';
+        p.style.animationDuration = (Math.random() * 15 + 10) + 's';
+        p.style.animationDelay = (Math.random() * 10) + 's';
+        container.appendChild(p);
+      }
+    }
+
+    // ==================== INIT ====================
+    document.addEventListener('DOMContentLoaded', () => {
+      createParticles();
+
+      // Set today's date
+      const today = new Date().toISOString().split('T')[0];
+      const dateInput = document.getElementById('attendanceDate');
+      if (dateInput) dateInput.value = today;
+
+      // Close modal on overlay click
+      document.getElementById('studentModal').addEventListener('click', (e) => {
+        if (e.target === document.getElementById('studentModal')) closeModal();
+      });
+
+      // Escape to close modal
+      document.addEventListener('keydown', (e) => {
+        if (e.key === 'Escape') closeModal();
+      });
+    });
+  </script>
+</body>
+</html>
